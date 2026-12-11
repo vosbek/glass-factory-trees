@@ -1,0 +1,27 @@
+#!/bin/sh
+# Stops a push that would publish a forbidden name: this repo is public, and CI only finds a name after the push.
+# Runs the runtime's check (a glass-factory clone beside this one, or GF_RUNTIME) on this repo's tracked files,
+# then on the messages and author/committer identities of the commits being pushed.
+# Install once per clone:  git config core.hooksPath tools/hooks
+# Needs the names list: GF_FORBIDDEN_NAMES or the runtime clone's git-ignored .forbidden-names file. Never prints a name.
+set -u
+root=$(git rev-parse --show-toplevel) || exit 1
+runtime=${GF_RUNTIME:-"$root/../glass-factory"}
+if [ ! -f "$runtime/tools/gf.ts" ]; then
+  echo "pre-push: no glass-factory clone at $runtime; set GF_RUNTIME to one" >&2
+  exit 1
+fi
+zero=0000000000000000000000000000000000000000
+gf() { npm --prefix "$runtime" run --silent gf -- "$@"; }
+
+gf forbidden-names --root "$root" || exit 1
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a remote branch pushes no commits
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="origin/main..$local_sha" # a new branch (or a rewritten one): every commit not on origin/main
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  gf forbidden-names --root "$root" --commits "$range" || exit 1
+done
+exit 0

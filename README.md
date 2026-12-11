@@ -7,3 +7,9 @@ Factory trees for [Glass Factory](https://github.com/vosbek/glass-factory), a ru
 | `minimal` | The smallest real tree: no blueprint; the foreman routes each request to a planner, writer or reviewer by judgment. |
 
 `pocket-city` and `issue-desk` are coming in later plans.
+
+Before your first push, install the pre-push hook. It runs the runtime's forbidden-names check (from a `glass-factory` clone beside this one, or `GF_RUNTIME`) on the files and commits you are about to push:
+
+```
+git config core.hooksPath tools/hooks
+```
