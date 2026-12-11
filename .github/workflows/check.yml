@@ -1,0 +1,81 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'plan-*'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trees
+
+      # The runtime lives in a second repo. Use the branch with this run's name when it exists, else main.
+      - name: Pick runtime branch
+        id: runtime-ref
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/vosbek/glass-factory.git" "refs/heads/${BRANCH}" > /dev/null; then
+            echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: vosbek/glass-factory
+          ref: ${{ steps.runtime-ref.outputs.ref }}
+          path: runtime
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+
+      - name: Install runtime
+        working-directory: runtime
+        run: npm ci
+
+      - name: Find tree roots
+        id: trees
+        run: |
+          roots=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort | sed "s|^|$GITHUB_WORKSPACE/|" | tr '\n' ' ')
+          if [ -z "$roots" ]; then echo "no tree roots found" >&2; exit 1; fi
+          echo "roots=${roots}" >> "$GITHUB_OUTPUT"
+          echo "tree roots: ${roots}"
+
+      - name: check-tree
+        working-directory: runtime
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: npm run gf -- check-tree $ROOTS
+
+      # add --strict once every DEVIATIONS.md entry is approved
+      - name: deviations
+        working-directory: runtime
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: npm run gf -- deviations --trees $ROOTS
+
+      - name: tree-names
+        working-directory: runtime
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: npm run gf -- tree-names --trees $ROOTS
+
+      # Scans this repo's tracked files. Exits 2 when the secret is missing, which fails the job.
+      - name: forbidden-names
+        working-directory: runtime
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+        run: npm run gf -- forbidden-names --root "$GITHUB_WORKSPACE/trees"
