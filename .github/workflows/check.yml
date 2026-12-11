@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Full history: the commit scan needs the pushed range.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: trees
           fetch-depth: 0
@@ -32,7 +32,7 @@ jobs:
             echo "ref=main" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: vosbek/glass-factory
           ref: ${{ steps.runtime-ref.outputs.ref }}
