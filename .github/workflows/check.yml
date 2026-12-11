@@ -60,12 +60,15 @@ jobs:
           ROOTS: ${{ steps.trees.outputs.roots }}
         run: npm run gf -- check-tree $ROOTS
 
-      # add --strict once every DEVIATIONS.md entry is approved
+      # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
       - name: deviations
         working-directory: runtime
         env:
           ROOTS: ${{ steps.trees.outputs.roots }}
-        run: npm run gf -- deviations --trees $ROOTS
+        run: |
+          STRICT=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          npm run gf -- deviations $STRICT --trees $ROOTS
 
       - name: tree-names
         working-directory: runtime
