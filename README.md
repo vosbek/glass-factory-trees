@@ -13,3 +13,5 @@ Before your first push, install the pre-push hook. It runs the runtime's forbidd
 ```
 git config core.hooksPath tools/hooks
 ```
+
+Dependabot (`.github/dependabot.yml`) and an actionlint step in CI are repository hygiene, not part of OFS.

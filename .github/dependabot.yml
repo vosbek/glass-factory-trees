@@ -1,0 +1,7 @@
+# Weekly update pull requests (repository hygiene, not part of OFS).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
