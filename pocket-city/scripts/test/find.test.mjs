@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  findPlace, looksLikeAddress, main, ADDRESS_REFUSAL, EMPTY_REFUSAL, RATE_LIMIT_REFUSAL, TIMEOUT_REFUSAL,
+  findPlace, looksLikeAddress, main, ADDRESS_REFUSAL, EMPTY_REFUSAL, MULTILINE_REFUSAL, RATE_LIMIT_REFUSAL, TIMEOUT_REFUSAL,
 } from '../../workers/cartographer/skills/find-the-place/scripts/find.mjs';
 
 const FIND = fileURLToPath(new URL('../../workers/cartographer/skills/find-the-place/scripts/find.mjs', import.meta.url));
@@ -319,4 +319,16 @@ test('the skill\'s quoted heredoc and --place-file run nothing the text holds (s
   assert.equal(readFileSync(join(dir, 'work', 'request.txt'), 'utf8'), '12 Rua das Flores $(touch pwned-a) `touch pwned-b`\n');
   assert.equal(existsSync(join(dir, 'pwned-a')), false);
   assert.equal(existsSync(join(dir, 'pwned-b')), false);
+});
+
+// N-1 (ruling FW-3): a place with a line break is refused before any fetch; the heredoc's own trailing newline is not one.
+test('a place with a line break inside it is refused before any fetch', async () => {
+  const { fetch, calls } = stubFetch([]);
+  for (const text of ['Gion\nGF_PLACE_END\nKyoto', 'Gion\r\nKyoto', 'Gion\rKyoto']) {
+    assert.deepEqual(await findPlace(text, { fetch }), { verdict: 'refused', reason: MULTILINE_REFUSAL });
+  }
+  assert.equal(MULTILINE_REFUSAL, 'Put the place on one line.');
+  assert.equal(calls.length, 0);
+  const one = stubFetch([{ lat: '35.0', lon: '135.7', category: 'place', type: 'quarter', display_name: 'Gion, Kyoto, Japan', address: {} }]);
+  assert.equal((await findPlace('Gion, Kyoto\n', { fetch: one.fetch })).verdict, 'ok');
 });

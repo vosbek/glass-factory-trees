@@ -28,6 +28,7 @@ It prints one line of JSON and nothing else:
 
 What the script refuses, and why:
 
+- **Text on more than one line.** The room refuses it first; the script refuses it again.
 - **Text that looks like an address or coordinates** (a house number next to a street word, two decimal coordinates, or a flat or unit number). It refuses before anything is sent anywhere. The same rule runs in the room before the command is stored.
 - **A result that is a single building or a house** (category or type `building`, `place=house`, or an address with a house number). Pocket City draws neighbourhoods, landmarks and towns, never a home.
 - **No result**, **a map service that does not answer** within 20 seconds, or **a map service that refuses or rate-limits the lookup** (it answered 403 or 429).

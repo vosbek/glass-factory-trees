@@ -20,6 +20,8 @@ export const TIMEOUT_REFUSAL = 'The map service did not answer. Try again in a m
 export const RATE_LIMIT_REFUSAL = 'The map service refused or rate-limited the lookup; try again in a minute.';
 export const NOT_FOUND_REFUSAL = 'No place called that on OpenStreetMap. Try a neighbourhood, a landmark or a town.';
 export const EMPTY_REFUSAL = 'Name a place to draw: a neighbourhood, a landmark or a town.';
+/** A place is one line (ruling FW-3, as the room refuses): a line of its own could end the skill's heredoc. */
+export const MULTILINE_REFUSAL = 'Put the place on one line.';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const USER_AGENT = 'glass-factory-demo';
@@ -160,6 +162,7 @@ function labelOf(result, text) {
 export async function findPlace(text, { fetch = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
   const place = String(text ?? '').trim();
   if (!place) return { verdict: 'refused', reason: EMPTY_REFUSAL };
+  if (/[\r\n]/.test(place)) return { verdict: 'refused', reason: MULTILINE_REFUSAL };
   if (looksLikeAddress(place)) return { verdict: 'refused', reason: ADDRESS_REFUSAL };
 
   const url = new URL(NOMINATIM);
