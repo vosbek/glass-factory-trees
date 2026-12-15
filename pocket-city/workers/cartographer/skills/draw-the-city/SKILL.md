@@ -5,7 +5,15 @@ description: Place the square, build the Pocket City page and render its picture
 
 # Draw the city
 
-You need `work/place.json` (from find) and `work/osm.json` (from map). If either is missing, stop and say which.
+You need `work/place.json` (from find) and `work/osm.json` (from map). A session's files live only while the session lives: after a long wait (a person looking at the picture before answering redraw, for example) the session can come back on a fresh machine with no `work/`. So, before step 1, rebuild what is missing from find's result under "Results so far" in the stage's brief (the line `{"verdict":"ok","label":…,"lat":…,"lon":…}`); never stop because a file is missing:
+
+- `work/place.json` missing: write it from that result (`label`, `lat`, `lon`).
+- `work/osm.json` missing: fetch it again as the map-the-place skill does, with find's `lat` and `lon` (coordinates only, no new lookup of the place):
+  `timeout 600 $PYTHON $KIT/scripts/fetch_osm.py --lat <lat> --lon <lon> --size 200 --out work/osm.json`
+  If that fetch fails, report that the map service is busy and stop.
+- `work/city.json` missing on a redraw: run steps 1 to 3 again before you apply the fixes.
+
+If find's result is not there, or its verdict was refused, stop and say so.
 
 ## The kit
 

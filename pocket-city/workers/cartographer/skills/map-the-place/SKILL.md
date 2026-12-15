@@ -7,7 +7,9 @@ description: Fetch the OpenStreetMap data around a place that find-the-place fou
 
 First load the draw-the-city skill and read its section "The kit": it names `KIT` and `PYTHON`, which this skill uses.
 
-You need `work/place.json` from the find stage (`label`, `lat`, `lon`). If it is missing or its verdict was refused, stop and say so.
+You need the place's `lat` and `lon` from the find stage. Read them from `work/place.json`. If that file is missing (a session's files live only while the session lives), take them from find's result under "Results so far" in the stage's brief, and write `work/place.json` again from it (`label`, `lat`, `lon`). If find's verdict was refused, stop and say so.
+
+This stage's output is reproducible from find's result alone: the same coordinates give the same fetch, with no new lookup of the place. The draw stage relies on that to rebuild `work/osm.json` when it is gone.
 
 Fetch a 200 m square around the place:
 
