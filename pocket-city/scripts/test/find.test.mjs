@@ -100,6 +100,35 @@ test('looksLikeAddress allows at most 4 words between a house number and its str
   assert.equal(looksLikeAddress('Street one two three four five 12'), false);
 });
 
+// Timed hostile inputs, as in privacy.test.ts at 7bf1070: each about 4,000 characters, each within 50 ms.
+test('looksLikeAddress runs in linear time on adversarial input: each case within 50 ms', () => {
+  looksLikeAddress('warm up 12 Rua das Flores 41.1496, -8.6110');
+  const cases = [
+    // The gap between two degrees: a long run of spaces (n^5 backtracking in the regex privacy.ts had before 7bf1070).
+    ['spaces then a letter between degrees', '1.123' + ' '.repeat(3980) + 'x 2.456', false],
+    ['only spaces between degrees: a gap over 16 characters is not one pair', '41.1496' + ' '.repeat(4000) + '-8.6110', false],
+    ['separators and hemisphere letters between degrees', '41.1496' + ' ,n;s'.repeat(800) + '8.6110', false],
+    // A word's trailing dots and dashes.
+    ['dots inside a word', 'a' + '.'.repeat(4000) + 'b', false],
+    ['dashes and dots inside a word', 'a' + '-.'.repeat(2000) + 'b', false],
+    ['leading marks on a word', '#'.repeat(4000) + '12 Main St', true],
+    // A degree's digits.
+    ['a long run of decimals', '1.' + '1'.repeat(4000) + '.', false],
+  ];
+  for (const [label, input, expected] of cases) {
+    const started = performance.now();
+    const out = looksLikeAddress(input);
+    const ms = performance.now() - started;
+    assert.deepEqual([label, out], [label, expected]);
+    assert.ok(ms < 50, `${label}: took ${ms.toFixed(1)} ms`);
+  }
+});
+
+test('a gap of more than 16 characters between two degrees is not a coordinate pair', () => {
+  assert.equal(looksLikeAddress('41.1496 ,' + ' '.repeat(14) + '-8.6110'), true); // 16-character gap
+  assert.equal(looksLikeAddress('41.1496 ,' + ' '.repeat(15) + '-8.6110'), false); // 17
+});
+
 test('the address refusal is the room copy', () => {
   assert.equal(ADDRESS_REFUSAL, 'Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
 });
