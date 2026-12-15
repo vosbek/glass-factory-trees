@@ -52,6 +52,54 @@ for (const text of NOT_ADDRESSES) {
   });
 }
 
+// The cases of the canonical detector's tests (glass-factory packages/surface/test/privacy.test.ts, at 9b067b3), so
+// the two copies are held to the same rules.
+const MORE = {
+  'street words in six languages, either order, accents and case aside': {
+    yes: ['Calle Mayor 5', 'calle mayor, 5', '15 rue de Rivoli', 'Hauptstraße 12', 'Hauptstr. 12, Berlin', 'Via Roma 3', '7 PRAÇA DO COMÉRCIO', '12-14 Avenida da Liberdade', '12/3 Main St'],
+    no: ['Rua Augusta', 'Champs-Élysées avenue', 'Via Roma was quiet back in 1990', ''],
+  },
+  'coordinates in either order, only with 3+ decimal places and in range': {
+    yes: ['-33.8688,151.2093', 'near 41.1496; -8.6110 please', '-8.6110, 41.1496'],
+    no: ['91.1234, 100.1234', '41.1496, -181.0000', '41, -8', '1.5 2.5', '41.15, -8.61', 'version 41.1496'],
+  },
+  'coordinates with degree signs or hemisphere letters, still 3+ places': {
+    yes: ['41.1496° N, 8.6110° W', '41.1496N 8.6110W', '41.1496 N 8.6110 W', '41.1496°, -8.6110°', 'N 41.1496, W 8.6110'],
+    no: ['41.15° N, 8.61° W', '41.1N 8.6W', '91.1234° N, 100.1234° W'],
+  },
+  'the accepted false refusals: a 4-digit number near a street word (ruling T3-4)': {
+    yes: ['Times Square in 1999', 'St Ives 3 days'],
+    no: ['Gion, Kyoto', 'Times Square', 'Porto Ribeira'],
+  },
+  'a flat, unit or suite number': {
+    yes: ['flat 2B', 'Unit 7', 'suite #12', 'apt. 4'],
+    no: ['a flat white', 'unit tests'],
+  },
+  'folding: compatibility forms and combining marks': {
+    // Full-width digits fold to ASCII (NFKD); a decomposed "ç" (c + U+0327) folds like the composed one.
+    yes: ['１２ Rua das Flores', '7 Praça do Comércio'],
+    no: ['Ｇｉｏｎ, Kyoto'],
+  },
+  'route is not a street word': {
+    yes: [],
+    no: ['Route 66', 'route 66 diner'],
+  },
+};
+
+for (const [rule, { yes, no }] of Object.entries(MORE)) {
+  test(`looksLikeAddress, ${rule}`, () => {
+    for (const t of yes) assert.deepEqual([t, looksLikeAddress(t)], [t, true]);
+    for (const t of no) assert.deepEqual([t, looksLikeAddress(t)], [t, false]);
+  });
+}
+
+test('looksLikeAddress allows at most 4 words between a house number and its street word', () => {
+  assert.equal(looksLikeAddress('12 one two three four Street'), true);
+  assert.equal(looksLikeAddress('12 one two three four five Street'), false);
+  assert.equal(looksLikeAddress('Street one two three four 12'), true);
+  assert.equal(looksLikeAddress('Street one two three four five 12'), false);
+});
+
 test('the address refusal is the room copy', () => {
   assert.equal(ADDRESS_REFUSAL, 'Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
 });
