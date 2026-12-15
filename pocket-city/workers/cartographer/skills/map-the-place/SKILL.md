@@ -17,7 +17,7 @@ Fetch a 200 m square around the place:
 timeout 600 $PYTHON $KIT/scripts/fetch_osm.py --lat <lat> --lon <lon> --size 200 --out work/osm.json
 ```
 
-The script asks Overpass for the map. It tries `overpass-api.de`, then `overpass.kumi.systems`; a third mirror the kit knows is not reachable from this runner, so its failure is expected. `timeout 600` keeps a slow mirror from outlasting the session's step. If the fetch fails, report that the map service is busy and stop: the person can ask again in a minute.
+The script asks Overpass for the map. It tries `overpass-api.de`, then `overpass.kumi.systems`; a third mirror the kit knows is not reachable from this runner, so its failure is expected. `timeout 600` keeps a slow mirror from outlasting the session's step. A busy Overpass server sometimes answers with an empty or non-JSON body, and the script then ends with a Python traceback (`JSONDecodeError`) instead of trying the next mirror. If the fetch fails in any way, traceback included, wait 30 seconds (`sleep 30`) and run the same command once more. If the second try fails too, report that the map service is busy and stop: the person can ask again in a minute.
 
 Pass coordinates, never `--place`: the place was already looked up, and the text is not sent again.
 

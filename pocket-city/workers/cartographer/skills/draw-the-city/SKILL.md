@@ -10,7 +10,7 @@ You need `work/place.json` (from find) and `work/osm.json` (from map). A session
 - `work/place.json` missing: write it from that result (`label`, `lat`, `lon`).
 - `work/osm.json` missing: fetch it again as the map-the-place skill does, with find's `lat` and `lon` (coordinates only, no new lookup of the place):
   `timeout 600 $PYTHON $KIT/scripts/fetch_osm.py --lat <lat> --lon <lon> --size 200 --out work/osm.json`
-  If that fetch fails, report that the map service is busy and stop.
+  If that fetch fails (a Python traceback counts), wait 30 seconds and run it once more; if it fails again, report that the map service is busy and stop.
 - `work/city.json` missing on a redraw: run steps 1 to 3 again before you apply the fixes.
 
 If find's result is not there, or its verdict was refused, stop and say so.
