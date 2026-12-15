@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // Find the place to draw, or refuse it.
 //
-//   node find.mjs <place text...>
+//   node find.mjs --place-file <path>
+//
+// The place text is read from the file (the find skill writes it there with a quoted heredoc), so it never stands in a
+// shell argument where `$(…)` or backticks would run. `node find.mjs <place text...>` still works for a person's own
+// shell, but the skill never uses it.
 //
 // Prints one line of JSON: {"verdict":"ok","label":…,"lat":…,"lon":…} or {"verdict":"refused","reason":…}.
 // A text that looks like a street address or coordinates is refused before anything is sent. Otherwise the text goes
 // to Nominatim (OpenStreetMap's geocoder) once, and a result that is a single building or house is refused too, so a
 // home is never drawn even when the typed text did not look like an address.
 
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const ADDRESS_REFUSAL = 'Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.';
 export const TIMEOUT_REFUSAL = 'The map service did not answer. Try again in a minute.';
+export const RATE_LIMIT_REFUSAL = 'The map service refused or rate-limited the lookup; try again in a minute.';
 export const NOT_FOUND_REFUSAL = 'No place called that on OpenStreetMap. Try a neighbourhood, a landmark or a town.';
 export const EMPTY_REFUSAL = 'Name a place to draw: a neighbourhood, a landmark or a town.';
 
@@ -167,6 +173,8 @@ export async function findPlace(text, { fetch = globalThis.fetch, timeoutMs = TI
   try {
     const signal = AbortSignal.timeout(timeoutMs);
     const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }, signal });
+    // Nominatim answers a blocked or rate-limited client with 403 or 429: say so, it is not a service that is down.
+    if (res.status === 403 || res.status === 429) return { verdict: 'refused', reason: RATE_LIMIT_REFUSAL };
     if (!res.ok) return { verdict: 'refused', reason: TIMEOUT_REFUSAL };
     results = await res.json();
   } catch {
@@ -183,7 +191,26 @@ export async function findPlace(text, { fetch = globalThis.fetch, timeoutMs = TI
   return { verdict: 'ok', label: labelOf(result, place), lat, lon };
 }
 
+/**
+ * The command line: `--place-file <path>` reads the place from that file (a missing path or an unreadable file is no
+ * place, refused as empty); otherwise the arguments joined by spaces are the place.
+ * @param {string[]} argv the arguments after the script's path
+ * @param {{ fetch?: typeof fetch, timeoutMs?: number }} [options]
+ */
+export async function main(argv, options = {}) {
+  if (argv[0] === '--place-file') {
+    let text = '';
+    try {
+      text = argv[1] ? readFileSync(argv[1], 'utf8') : '';
+    } catch {
+      text = '';
+    }
+    return findPlace(text, options);
+  }
+  return findPlace(argv.join(' '), options);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const answer = await findPlace(process.argv.slice(2).join(' '));
+  const answer = await main(process.argv.slice(2));
   process.stdout.write(JSON.stringify(answer) + '\n');
 }

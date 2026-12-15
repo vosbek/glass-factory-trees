@@ -1,7 +1,16 @@
 // Tests for the find-the-place script. fetch is stubbed: nothing here reaches the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findPlace, looksLikeAddress, ADDRESS_REFUSAL, TIMEOUT_REFUSAL } from '../../workers/cartographer/skills/find-the-place/scripts/find.mjs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  findPlace, looksLikeAddress, main, ADDRESS_REFUSAL, EMPTY_REFUSAL, RATE_LIMIT_REFUSAL, TIMEOUT_REFUSAL,
+} from '../../workers/cartographer/skills/find-the-place/scripts/find.mjs';
+
+const FIND = fileURLToPath(new URL('../../workers/cartographer/skills/find-the-place/scripts/find.mjs', import.meta.url));
 
 const ADDRESSES = [
   '12 Rua das Flores, Porto',
@@ -262,4 +271,52 @@ test('empty text is refused before any fetch', async () => {
   const { fetch, calls } = stubFetch([]);
   assert.equal((await findPlace('   ', { fetch })).verdict, 'refused');
   assert.equal(calls.length, 0);
+});
+
+// M-5: a blocked or rate-limited client gets its own reason, not "did not answer".
+for (const status of [403, 429]) {
+  test(`a map service ${status} is refused as refused or rate-limited`, async () => {
+    const fetch = async () => ({ ok: false, status, json: async () => ({}) });
+    const answer = await findPlace('Gion, Kyoto', { fetch });
+    assert.deepEqual(answer, { verdict: 'refused', reason: RATE_LIMIT_REFUSAL });
+    assert.equal(RATE_LIMIT_REFUSAL, 'The map service refused or rate-limited the lookup; try again in a minute.');
+  });
+}
+
+// M-1: the place text reaches the script through a file, never through a shell argument.
+test('--place-file: the place is read from the file as written, $(…) and backticks included', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'find-'));
+  const file = join(dir, 'request.txt');
+  const text = 'Gion $(id) `id` Kyoto';
+  writeFileSync(file, `${text}\n`);
+  const { fetch, calls } = stubFetch([{ lat: '35.0', lon: '135.7', category: 'place', type: 'quarter', display_name: 'Gion, Kyoto, Japan', address: {} }]);
+  const answer = await main(['--place-file', file], { fetch });
+  assert.equal(answer.verdict, 'ok');
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].url).searchParams.get('q'), text);
+});
+
+test('--place-file with no path, or a file that cannot be read, is refused as empty before any fetch', async () => {
+  const { fetch, calls } = stubFetch([]);
+  assert.deepEqual(await main(['--place-file'], { fetch }), { verdict: 'refused', reason: EMPTY_REFUSAL });
+  assert.deepEqual(await main(['--place-file', join(tmpdir(), 'no-such-dir-find', 'x.txt')], { fetch }), { verdict: 'refused', reason: EMPTY_REFUSAL });
+  assert.equal(calls.length, 0);
+});
+
+test('the skill\'s quoted heredoc and --place-file run nothing the text holds (sh)', { skip: spawnSync('sh', ['-c', 'true']).status !== 0 && 'no sh' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'find-sh-'));
+  // An address-like text, so the script refuses it before any lookup: nothing here reaches the network.
+  const script = [
+    'mkdir -p work',
+    "cat > work/request.txt <<'EOF'",
+    '12 Rua das Flores $(touch pwned-a) `touch pwned-b`',
+    'EOF',
+    `node "${FIND.replace(/\\/g, '/')}" --place-file work/request.txt`,
+  ].join('\n');
+  const run = spawnSync('sh', ['-c', script], { cwd: dir, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), { verdict: 'refused', reason: ADDRESS_REFUSAL });
+  assert.equal(readFileSync(join(dir, 'work', 'request.txt'), 'utf8'), '12 Rua das Flores $(touch pwned-a) `touch pwned-b`\n');
+  assert.equal(existsSync(join(dir, 'pwned-a')), false);
+  assert.equal(existsSync(join(dir, 'pwned-b')), false);
 });
