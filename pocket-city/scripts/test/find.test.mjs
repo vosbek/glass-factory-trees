@@ -156,6 +156,34 @@ test('a place=house result is refused', async () => {
   assert.deepEqual(await findPlace('Widget Corner', { fetch }), { verdict: 'refused', reason: ADDRESS_REFUSAL });
 });
 
+test('a place=isolated_dwelling result is refused', async () => {
+  const { fetch } = stubFetch([
+    { lat: '41.14', lon: '-8.61', category: 'place', type: 'isolated_dwelling', display_name: 'Widget Croft, Portugal', address: {} },
+  ]);
+  assert.deepEqual(await findPlace('Widget Croft', { fetch }), { verdict: 'refused', reason: ADDRESS_REFUSAL });
+});
+
+test('a place=farm result is refused', async () => {
+  const { fetch } = stubFetch([
+    { lat: '41.14', lon: '-8.61', category: 'place', type: 'farm', display_name: 'Acmecorp Farm, Portugal', address: {} },
+  ]);
+  assert.deepEqual(await findPlace('Acmecorp Farm', { fetch }), { verdict: 'refused', reason: ADDRESS_REFUSAL });
+});
+
+test('a result whose addresstype is building is refused', async () => {
+  const { fetch } = stubFetch([
+    { lat: '35.0', lon: '135.7', category: 'amenity', type: 'community_centre', addresstype: 'building', display_name: 'Widget Centre, Kyoto, Japan', address: {} },
+  ]);
+  assert.deepEqual(await findPlace('Widget Centre', { fetch }), { verdict: 'refused', reason: ADDRESS_REFUSAL });
+});
+
+test('a result whose addresstype is house is refused', async () => {
+  const { fetch } = stubFetch([
+    { lat: '35.0', lon: '135.7', category: 'historic', type: 'yes', addresstype: 'house', display_name: 'Widget House, Kyoto, Japan', address: {} },
+  ]);
+  assert.deepEqual(await findPlace('Widget House', { fetch }), { verdict: 'refused', reason: ADDRESS_REFUSAL });
+});
+
 test('a result with a house number is refused', async () => {
   const { fetch } = stubFetch([
     { lat: '41.14', lon: '-8.61', category: 'highway', type: 'residential', display_name: 'Porto, Portugal', address: { house_number: '7', road: 'Widget Lane' } },
@@ -184,6 +212,7 @@ test('"Gion, Kyoto" is found, with a label and numeric coordinates', async () =>
   assert.equal(url.searchParams.get('format'), 'jsonv2');
   assert.equal(url.searchParams.get('limit'), '1');
   assert.equal(url.searchParams.get('q'), 'Gion, Kyoto');
+  assert.equal(url.searchParams.get('accept-language'), 'en');
   assert.equal(new Headers(calls[0].init.headers).get('user-agent'), 'glass-factory-demo');
   assert.ok(calls[0].init.signal, 'the request carries an abort signal');
 });

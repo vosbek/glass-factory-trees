@@ -61,6 +61,7 @@ The kit is read-only. Never change a file under `$KIT`; everything you write goe
 5. **Render the picture.**
    `CHROME=$CHROME node $KIT/scripts/render.mjs work/city.html --out work/shots --view iso`
    This writes `work/shots/city-iso.png`, the isometric view. If it prints page errors, report them.
+   If it prints `Chrome did not start.` (or `No Chrome found.`), do not retry it or try other browsers or flags: stop, and report that line exactly as printed. The runner sets Chromium's flags; retrying will not change them.
 
 6. **Keep the credit.** The page carries "© OpenStreetMap contributors" (ODbL) in its footer and field notes. Never edit `work/city.html` after the build, and never remove or hide that credit. Check it is there:
    `grep -q 'openstreetmap.org/copyright' work/city.html`

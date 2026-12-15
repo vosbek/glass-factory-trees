@@ -126,10 +126,16 @@ export function looksLikeAddress(text) {
 // The lookup.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** A single building, a house, or anything with a house number: never drawn. */
+/** `place=*` types that are one home: a house, a lone dwelling, a farm. */
+const HOME_PLACE_TYPES = Object.freeze(['house', 'isolated_dwelling', 'farm']);
+/** jsonv2 `addresstype` values that mean the result is one building. */
+const HOME_ADDRESS_TYPES = Object.freeze(['building', 'house']);
+
+/** A single building, a house, a lone dwelling or farm, or anything with a house number: never drawn. */
 function isHome(result) {
   if (result.category === 'building' || result.type === 'building') return true;
-  if (result.category === 'place' && result.type === 'house') return true;
+  if (result.category === 'place' && HOME_PLACE_TYPES.includes(result.type)) return true;
+  if (HOME_ADDRESS_TYPES.includes(result.addresstype)) return true;
   return Boolean(result.address && result.address.house_number);
 }
 
@@ -154,6 +160,7 @@ export async function findPlace(text, { fetch = globalThis.fetch, timeoutMs = TI
   url.searchParams.set('format', 'jsonv2');
   url.searchParams.set('limit', '1');
   url.searchParams.set('addressdetails', '1'); // so a house number shows up in `address`
+  url.searchParams.set('accept-language', 'en'); // labels in English where OpenStreetMap has them
   url.searchParams.set('q', place);
 
   let results;
