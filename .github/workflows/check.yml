@@ -116,3 +116,9 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- tree-names --trees $ROOTS
+
+      # The tree's own scripts (fetch is stubbed; no network). Node 22 reads a quoted glob itself and does not take a
+      # bare directory, so the test files are named by pattern.
+      - name: pocket-city scripts
+        working-directory: trees
+        run: node --test 'pocket-city/scripts/test/*.test.mjs'

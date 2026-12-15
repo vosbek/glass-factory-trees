@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check-the-picture answer",
+  "description": "What the checker says about gf-in/city.png. An empty fixes list means the picture needs nothing. Each knob appears at most once.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixes", "summary"],
+  "properties": {
+    "fixes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/fix" }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "One or two plain sentences on what the picture shows and why the fixes, if any, are needed."
+    }
+  },
+  "$defs": {
+    "why": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "What in the picture this fix answers."
+    },
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "fix": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["knob", "value", "why"],
+          "properties": {
+            "knob": { "const": "wall" },
+            "value": { "$ref": "#/$defs/colour" },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["knob", "value", "why"],
+          "properties": {
+            "knob": { "const": "roofColour" },
+            "value": { "$ref": "#/$defs/colour" },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["knob", "value", "why"],
+          "properties": {
+            "knob": { "const": "roof" },
+            "value": { "enum": ["auto", "flat", "gabled", "hipped", "pyramidal"] },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["knob", "value", "why"],
+          "properties": {
+            "knob": { "const": "levels" },
+            "value": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        }
+      ]
+    }
+  }
+}

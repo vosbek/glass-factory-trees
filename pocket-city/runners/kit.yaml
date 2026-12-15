@@ -1,0 +1,12 @@
+description: >-
+  Node 22 with Python (shapely), Chromium and the Pocket City kit. The kit is downloaded while the image is built,
+  pinned by its sha256; it is never kept in this repository. The draw-the-city skill says where it is installed.
+platform:
+  os: linux
+  linux:
+    dockerImage: node:22-bookworm-slim
+setupCommands:
+  - 'apt-get update && apt-get install -y --no-install-recommends python3 python3-venv chromium fonts-dejavu-core ca-certificates curl && rm -rf /var/lib/apt/lists/*'
+  - 'python3 -m venv /opt/kit-venv && /opt/kit-venv/bin/pip install --no-cache-dir "shapely>=2,<3"'
+  - 'curl -fsSL -o /tmp/kit.tgz https://april-zhu.com/pocketcity/skill/pocket-city.tar.gz && echo "de9665b98d108c536b262c2f6ddd8e1bb2e41f82db99e25c6f0fe3280d9ecc59  /tmp/kit.tgz" | sha256sum -c - || { echo "pocket-city kit changed upstream: update the pin in runners/kit.yaml after reviewing it"; exit 1; }'
+  - 'mkdir -p /opt && tar xzf /tmp/kit.tgz -C /opt && rm /tmp/kit.tgz && chmod -R a+rX /opt/pocket-city'

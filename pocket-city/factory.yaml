@@ -1,0 +1,86 @@
+schemaVersion: "0.1"
+name: pocket-city
+description: >-
+  Turns a place name into a small hand-drawn isometric town with the Pocket City kit. A checker looks at the picture
+  and may ask for one redraw; a person approves it before it is published. Addresses and single buildings are
+  refused, so a home is never drawn.
+repositories:
+  - owner: vosbek
+    name: glass-factory-trees
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-haiku-5-5
+    auth:
+      source: environment
+  runner: light
+# Deny all outbound egress. The cartographer opens exactly the three OpenStreetMap hosts it needs.
+networkPolicy: {}
+blueprint:
+  worker: foreman
+  start:
+    to: find
+  stages:
+    find:
+      displayName: Find the place
+      worker: cartographer
+      inputs: The place text that came with the city command.
+      outputs: >-
+        The find script's verdict: ok with the place's label, lat and lon, or refused with the reason to show the
+        person.
+      prompt: >-
+        Use the find-the-place skill on the place text this run was started with. Report its verdict exactly as the
+        script printed it.
+      to:
+        - stage: end
+          when: the find script's verdict is refused
+        - stage: map
+          when: the find script's verdict is ok
+    map:
+      displayName: Map the place
+      worker: cartographer
+      inputs: The label, lat and lon that find reported.
+      outputs: The map file's size and how many buildings, roads and trees it holds.
+      prompt: Use the map-the-place skill to fetch the OpenStreetMap data around the place find reported.
+      to: draw
+    draw:
+      displayName: Draw the city
+      worker: cartographer
+      inputs: >-
+        The map from the map stage, and on a redraw the fixes the checker listed or the change the person asked for
+        when they answered redraw.
+      outputs: The run files city.png and city.html, published from gf-out, and the knobs applied on this draw.
+      prompt: >-
+        Use the draw-the-city skill to place the square, build the scene and the page, and render the picture. On a
+        redraw, apply the fixes the checker listed (or the change the person asked for) before you build again.
+      to: inspect
+    inspect:
+      displayName: Check the picture
+      worker: checker
+      inputs: The run file city.png, in gf-in.
+      outputs: The checker's answer, as answer.schema.json describes it, with at most 3 fixes.
+      prompt: Use the check-the-picture skill on gf-in/city.png and answer with its JSON.
+      to:
+        - stage: draw
+          when: the checker listed at least one fix, and draw has not yet run a second time in this run
+        - stage: review
+          when: the checker listed no fixes, or draw has already run a second time in this run
+    review:
+      displayName: Review
+      worker: foreman
+      prompt: >-
+        Summarise the run for the person: the place's label, what the checker said and any fixes it applied. Point
+        to the run files city.png and city.html.
+      gates:
+        approve:
+          prompt: >-
+            Show the picture (city.png) and offer the page (city.html) as a download. Ask the person to publish it,
+            ask for a redraw with what to change, or reject it.
+          outputs: publish / redraw / reject
+      to:
+        - stage: end
+          when: the approve gate answered publish
+        - stage: draw
+          when: the approve gate answered redraw
+        - stage: end
+          when: the approve gate answered reject
