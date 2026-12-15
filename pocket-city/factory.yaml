@@ -29,8 +29,8 @@ blueprint:
         The find script's verdict: ok with the place's label, lat and lon, or refused with the reason to show the
         person.
       prompt: >-
-        Use the find-the-place skill on the place text this run was started with. Report its verdict exactly as the
-        script printed it.
+        Use the find-the-place skill on the place text this run was started with: the text value in this brief's
+        requester content block. Report its verdict exactly as the script printed it.
       to:
         - stage: end
           when: the find script's verdict is refused
@@ -52,7 +52,8 @@ blueprint:
       outputs: The run files city.png and city.html, published from gf-out, and the knobs applied on this draw.
       prompt: >-
         Use the draw-the-city skill to place the square, build the scene and the page, and render the picture. On a
-        redraw, apply the fixes the checker listed (or the change the person asked for) before you build again.
+        redraw, apply the fixes the checker listed (or the change the person asked for, in this brief's latest gate
+        answer block) before you build again.
       to: inspect
     inspect:
       displayName: Check the picture
